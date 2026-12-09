@@ -9,6 +9,16 @@
     - platform: state
       entity_id: switch.temple_dashboard_charger
       to: "off"
+    - platform: template
+      value_template: >-
+        {% set raw = states('sensor.100146663_battery_temperature') %}
+        {% if is_number(raw) %}
+          {% set v = raw | float %}
+          {% set u = state_attr('sensor.100146663_battery_temperature', 'unit_of_measurement') %}
+          {{ (((v - 32) * 5 / 9) if u == '°F' else v) < 30 }}
+        {% else %}
+          {{ false }}
+        {% endif %}
     - platform: homeassistant
       event: start
   condition:
@@ -18,9 +28,16 @@
     - condition: numeric_state
       entity_id: sensor.100146663_battery_level
       below: 41
-    - condition: numeric_state
-      entity_id: sensor.100146663_battery_temperature
-      below: 35
+    - condition: template
+      value_template: >-
+        {% set raw = states('sensor.100146663_battery_temperature') %}
+        {% if is_number(raw) %}
+          {% set v = raw | float %}
+          {% set u = state_attr('sensor.100146663_battery_temperature', 'unit_of_measurement') %}
+          {{ (((v - 32) * 5 / 9) if u == '°F' else v) < 35 }}
+        {% else %}
+          {{ true }}
+        {% endif %}
   action:
     - action: switch.turn_on
       target:
@@ -194,12 +211,19 @@
 
 - alias: "Tablet - Battery overheat: stop charging"
   id: tablet_battery_overheat_stop_charge
-  description: "Stop charging if battery gets hot (35°C); resume only once cooled"
+  description: "Stop charging if battery gets hot (>35°C, unit-safe for °C/°F); resume only once cooled"
   mode: single
   trigger:
-    - platform: numeric_state
-      entity_id: sensor.100146663_battery_temperature
-      above: 35
+    - platform: template
+      value_template: >-
+        {% set raw = states('sensor.100146663_battery_temperature') %}
+        {% if is_number(raw) %}
+          {% set v = raw | float %}
+          {% set u = state_attr('sensor.100146663_battery_temperature', 'unit_of_measurement') %}
+          {{ (((v - 32) * 5 / 9) if u == '°F' else v) > 35 }}
+        {% else %}
+          {{ false }}
+        {% endif %}
       for:
         minutes: 2
   action:
@@ -209,17 +233,28 @@
     - action: persistent_notification.create
       data:
         title: "Tablet battery overheating"
-        message: "Battery at {{ states('sensor.100146663_battery_temperature') }}°C — charging stopped as a precaution (cutoff: 35°C)."
+        message: >-
+          {% set v = states('sensor.100146663_battery_temperature') | float(0) %}
+          {% set u = state_attr('sensor.100146663_battery_temperature', 'unit_of_measurement') or '°C' %}
+          {% set c = (((v - 32) * 5 / 9) if u == '°F' else v) | round(1) %}
+          Battery at {{ c }}°C — charging stopped as a precaution (cutoff: 35°C).
         notification_id: tablet_overheat
 
 - alias: "Tablet - Battery critical temp: screen off"
   id: tablet_battery_critical_temp_screen_off
-  description: "Kill screen heat too if temp reaches 43°C"
+  description: "Kill screen heat too if temp exceeds 43°C (unit-safe for °C/°F)"
   mode: single
   trigger:
-    - platform: numeric_state
-      entity_id: sensor.100146663_battery_temperature
-      above: 43
+    - platform: template
+      value_template: >-
+        {% set raw = states('sensor.100146663_battery_temperature') %}
+        {% if is_number(raw) %}
+          {% set v = raw | float %}
+          {% set u = state_attr('sensor.100146663_battery_temperature', 'unit_of_measurement') %}
+          {{ (((v - 32) * 5 / 9) if u == '°F' else v) > 43 }}
+        {% else %}
+          {{ false }}
+        {% endif %}
       for:
         minutes: 1
   action:
@@ -254,17 +289,28 @@
     - action: persistent_notification.create
       data:
         title: "Tablet battery critical temp"
-        message: "Battery at {{ states('sensor.100146663_battery_temperature') }}°C — screen forced off (cutoff: 43°C)."
+        message: >-
+          {% set v = states('sensor.100146663_battery_temperature') | float(0) %}
+          {% set u = state_attr('sensor.100146663_battery_temperature', 'unit_of_measurement') or '°C' %}
+          {% set c = (((v - 32) * 5 / 9) if u == '°F' else v) | round(1) %}
+          Battery at {{ c }}°C — screen forced off (cutoff: 43°C).
         notification_id: tablet_overheat_critical
 
 - alias: "Tablet - Battery cooled: clear alerts"
   id: tablet_battery_cooled_clear_alerts
-  description: "Dismiss overheat and watchdog notifications once temp drops below 30°C"
+  description: "Dismiss overheat and watchdog notifications once temp drops below 30°C (unit-safe for °C/°F)"
   mode: single
   trigger:
-    - platform: numeric_state
-      entity_id: sensor.100146663_battery_temperature
-      below: 30
+    - platform: template
+      value_template: >-
+        {% set raw = states('sensor.100146663_battery_temperature') %}
+        {% if is_number(raw) %}
+          {% set v = raw | float %}
+          {% set u = state_attr('sensor.100146663_battery_temperature', 'unit_of_measurement') %}
+          {{ (((v - 32) * 5 / 9) if u == '°F' else v) < 30 }}
+        {% else %}
+          {{ false }}
+        {% endif %}
   action:
     - action: persistent_notification.dismiss
       data:

@@ -353,6 +353,102 @@ class TestAuditFixes(unittest.TestCase):
                 m.daemon_service.db = orig_db
                 m._theme_preference = orig_pref
 
+    def test_ha_automations_battery_temp_unit_safe(self):
+        """
+        Ensure Home Assistant tablet battery temperature automations evaluate
+        thresholds and notification text identically whether HA reports °C or °F.
+        """
+        import yaml
+
+        automations_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)), "scripts", "automations.yaml"
+        )
+        with open(automations_path, "r", encoding="utf-8") as f:
+            automations = yaml.safe_load(f)
+
+        by_id = {a["id"]: a for a in automations}
+
+        # Never use raw numeric_state on battery_temperature (breaks if HA converts °C <-> °F)
+        for a in automations:
+            for block in (a.get("trigger", []) + a.get("condition", [])):
+                if block.get("entity_id") == "sensor.100146663_battery_temperature":
+                    self.assertNotEqual(
+                        block.get("platform") or block.get("condition"),
+                        "numeric_state",
+                        f"Raw numeric_state on battery_temperature in {a['id']}",
+                    )
+
+        start_cond = next(
+            c["value_template"]
+            for c in by_id["tablet_start_charging_40"]["condition"]
+            if c.get("condition") == "template"
+        )
+        overheat = by_id["tablet_battery_overheat_stop_charge"]
+        overheat_tpl = overheat["trigger"][0]["value_template"]
+        overheat_msg = overheat["action"][1]["data"]["message"]
+        crit = by_id["tablet_battery_critical_temp_screen_off"]
+        crit_tpl = crit["trigger"][0]["value_template"]
+        crit_msg = crit["action"][-1]["data"]["message"]
+        cooled_tpl = by_id["tablet_battery_cooled_clear_alerts"]["trigger"][0]["value_template"]
+
+        for tpl in (start_cond, overheat_tpl, overheat_msg, crit_tpl, crit_msg, cooled_tpl):
+            self.assertIn("unit_of_measurement", tpl)
+            self.assertIn("°F", tpl)
+            self.assertIn("(v - 32) * 5 / 9", tpl)
+
+        try:
+            from jinja2 import Environment
+        except ImportError:
+            return
+
+        env = Environment()
+
+        def eval_tpl(tpl_str, temp_val, unit):
+            def states(eid):
+                if eid == "sensor.100146663_battery_temperature":
+                    return str(temp_val)
+                return "unknown"
+
+            def state_attr(eid, attr):
+                if eid == "sensor.100146663_battery_temperature" and attr == "unit_of_measurement":
+                    return unit
+                return None
+
+            def is_number(val):
+                try:
+                    float(val)
+                    return True
+                except (TypeError, ValueError):
+                    return False
+
+            return env.from_string(tpl_str).render(
+                states=states, state_attr=state_attr, is_number=is_number
+            ).strip()
+
+        self.assertEqual(eval_tpl(start_cond, 25.0, "°C"), "True")
+        self.assertEqual(eval_tpl(start_cond, 77.0, "°F"), "True")
+        self.assertEqual(eval_tpl(start_cond, 36.0, "°C"), "False")
+        self.assertEqual(eval_tpl(start_cond, 96.8, "°F"), "False")
+        self.assertEqual(eval_tpl(start_cond, "unavailable", None), "True")
+
+        self.assertEqual(eval_tpl(overheat_tpl, 21.0, "°C"), "False")
+        self.assertEqual(eval_tpl(overheat_tpl, 69.8, "°F"), "False")
+        self.assertEqual(eval_tpl(overheat_tpl, 77.0, "°F"), "False")
+        self.assertEqual(eval_tpl(overheat_tpl, 36.0, "°C"), "True")
+        self.assertEqual(eval_tpl(overheat_tpl, 96.8, "°F"), "True")
+        self.assertEqual(eval_tpl(overheat_tpl, "unknown", None), "False")
+        self.assertIn("36.0°C", eval_tpl(overheat_msg, 96.8, "°F"))
+        self.assertIn("36.0°C", eval_tpl(overheat_msg, 36.0, "°C"))
+
+        self.assertEqual(eval_tpl(crit_tpl, 77.0, "°F"), "False")
+        self.assertEqual(eval_tpl(crit_tpl, 111.2, "°F"), "True")
+        self.assertEqual(eval_tpl(crit_tpl, 44.0, "°C"), "True")
+        self.assertIn("44.0°C", eval_tpl(crit_msg, 111.2, "°F"))
+
+        self.assertEqual(eval_tpl(cooled_tpl, 77.0, "°F"), "True")
+        self.assertEqual(eval_tpl(cooled_tpl, 89.6, "°F"), "False")
+        self.assertEqual(eval_tpl(cooled_tpl, 25.0, "°C"), "True")
+
 
 if __name__ == "__main__":
     unittest.main()
