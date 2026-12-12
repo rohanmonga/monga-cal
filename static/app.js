@@ -119,20 +119,55 @@ function showToast(message, type = 'info', actionLabel = null, onAction = null) 
   }, 4500);
 }
 
+async function syncGlobalPreferencesOnly() {
+  try {
+    const [themeRes, screenRes] = await Promise.all([
+      fetch(`${API_BASE}/api/theme`).catch(() => null),
+      fetch(`${API_BASE}/api/tablet/screen/status`).catch(() => null),
+    ]);
+    if (themeRes && themeRes.ok) {
+      const tData = await themeRes.json();
+      if (tData && tData.preference && typeof syncThemeFromServer === 'function') {
+        syncThemeFromServer(tData.preference);
+      }
+    }
+    if (screenRes && screenRes.ok) {
+      const sData = await screenRes.json();
+      if (sData && typeof sData.sleeping === 'boolean') {
+        isTabletSleeping = sData.sleeping;
+        if (typeof updateScreenButtonState === 'function') updateScreenButtonState();
+        if (isTabletSleeping) releaseScreenWakeLock();
+      }
+    }
+  } catch (e) {}
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
   initClock();
   initTabletPreferences();
   initEventListeners();
-  fetchPlan();
-  fetchKidsStars();
-  fetchHistory();
+
+  const hasAgenda = Boolean(document.getElementById('agendaTimeline'));
+  const hasKids = Boolean(document.getElementById('kidsProfilesGrid'));
+
+  if (hasAgenda) {
+    fetchPlan();
+    fetchHistory();
+  }
+  if (hasKids) {
+    fetchKidsStars();
+    if (!hasAgenda) syncGlobalPreferencesOnly();
+  }
 
   // Auto-refresh every 30 seconds (paused while screen/tab is hidden to save Pi CPU & battery)
   setInterval(() => {
     if (document.hidden) return;
-    fetchPlan();
-    fetchKidsStars();
+    if (hasAgenda) fetchPlan();
+    if (hasKids) {
+      fetchKidsStars();
+      if (!hasAgenda) syncGlobalPreferencesOnly();
+    }
   }, 30000);
 });
 
@@ -280,6 +315,28 @@ function initEventListeners() {
       if (window.self === window.top) {
         e.preventDefault();
         openProjectKanban(null);
+      }
+    });
+  }
+
+  // Header Kids Button (works both inside HA iframe -> /dashboard-kids and standalone -> /kids)
+  const headerKidsBtn = document.getElementById('headerKidsBtn');
+  if (headerKidsBtn) {
+    headerKidsBtn.addEventListener('click', (e) => {
+      if (window.self === window.top) {
+        e.preventDefault();
+        window.location.href = '/kids';
+      }
+    });
+  }
+
+  // Header Calendar Button (on /kids page: HA iframe -> /dashboard-calendar, standalone -> /)
+  const headerCalendarBtn = document.getElementById('headerCalendarBtn');
+  if (headerCalendarBtn) {
+    headerCalendarBtn.addEventListener('click', (e) => {
+      if (window.self === window.top) {
+        e.preventDefault();
+        window.location.href = '/';
       }
     });
   }
@@ -2520,8 +2577,11 @@ function initTabletPreferences() {
   // Re-acquire wake lock on visibility change ONLY if tablet is NOT in sleep mode; also refresh stale data
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      fetchPlan();
-      fetchKidsStars();
+      if (document.getElementById('agendaTimeline')) fetchPlan();
+      if (document.getElementById('kidsProfilesGrid')) {
+        fetchKidsStars();
+        if (!document.getElementById('agendaTimeline')) syncGlobalPreferencesOnly();
+      }
       if (!isTabletSleeping && localStorage.getItem('monga_keep_awake') !== 'false') {
         requestScreenWakeLock();
       }

@@ -128,7 +128,14 @@ def get_status():
     st["google_connected"] = daemon_service.gservices._connected
     st["google_auth_error"] = daemon_service.gservices.auth_error
     st["has_client_secrets"] = os.path.exists("credentials.json")
+    st["tasks_calendar_name"] = config.google.tasks_calendar_name
+    st["tasks_calendar_id"] = daemon_service.gservices.tasks_calendar_id or daemon_service.db.get_setting("tasks_calendar_id")
     return st
+
+@app.post("/api/calendar/cleanup-primary")
+async def cleanup_primary_calendar():
+    deleted = await asyncio.to_thread(daemon_service.gservices.cleanup_legacy_primary_blocks, daemon_service.db)
+    return {"status": "ok", "deleted_legacy_blocks": deleted}
 
 @app.get("/api/auth/url")
 async def get_auth_url(redirect_uri: str = "http://localhost:8000/api/auth/callback"):
@@ -638,12 +645,11 @@ async def set_theme_preference_api(req: ThemePreferenceRequest):
     logger.info(f"Updated global theme preference to '{pref}'")
     return {"status": "ok", "preference": _theme_preference}
 
-@app.get("/", response_class=HTMLResponse)
-async def serve_index():
-    index_path = os.path.join(os.path.dirname(__file__), "..", "static", "index.html")
-    if not os.path.exists(index_path):
-        index_path = "static/index.html"
-    with open(index_path, "r", encoding="utf-8") as f:
+def _render_themed_html(filename: str) -> HTMLResponse:
+    file_path = os.path.join(os.path.dirname(__file__), "..", "static", filename)
+    if not os.path.exists(file_path):
+        file_path = os.path.join("static", filename)
+    with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
     # Inject global theme preference directly into initial HTML so brand-new devices render with zero flash
     safe_pref = _theme_preference if _theme_preference in ALLOWED_THEME_PREFS else "auto"
@@ -656,6 +662,14 @@ async def serve_index():
             "Expires": "0",
         },
     )
+
+@app.get("/", response_class=HTMLResponse)
+async def serve_index():
+    return _render_themed_html("index.html")
+
+@app.get("/kids", response_class=HTMLResponse)
+async def serve_kids():
+    return _render_themed_html("kids.html")
 
 if os.path.exists("static"):
     app.mount("/", StaticFiles(directory="static", html=True), name="static")

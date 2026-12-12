@@ -8,6 +8,7 @@ daemon:
   poll_interval_seconds: 180
 google:
   calendar_id: primary
+  tasks_calendar_name: Monga Cal Tasks
   tasks_list_name: Monga Cal
   timezone: America/Los_Angeles
 icloud:

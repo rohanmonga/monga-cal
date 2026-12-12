@@ -133,12 +133,30 @@ def prepare_scheduled_tasks(
             tid = kt.get("google_task_id") or kt["id"]
             title = kt["title"].strip()
 
-            # If already present via Google Tasks, attach the project_id for deep linking
+            # Parse optional Kanban due_date
+            kt_due = None
+            raw_due = kt.get("due_date")
+            if raw_due:
+                try:
+                    if isinstance(raw_due, datetime):
+                        kt_due = raw_due.replace(tzinfo=None)
+                    elif isinstance(raw_due, date):
+                        kt_due = datetime.combine(raw_due, datetime.min.time())
+                    else:
+                        kt_due = datetime.combine(date.fromisoformat(str(raw_due)[:10]), datetime.min.time())
+                except Exception:
+                    kt_due = None
+
+            # If already present via Google Tasks, attach the project_id and due_date for deep linking & urgency
             if tid in seen_ids or title.lower() in seen_titles:
                 for existing in tasks:
                     if existing.id == tid or existing.title.strip().lower() == title.lower():
                         if not existing.project_id:
                             existing.project_id = kt["project_id"]
+                        if kt_due and not existing.due:
+                            existing.due = kt_due
+                        if kt.get("kanban_column") == "today":
+                            existing.priority_score = min(existing.priority_score or 3, 1)
                 continue
 
             # Create individual schedulable task
@@ -155,6 +173,7 @@ def prepare_scheduled_tasks(
                 title=title,
                 notes=kt.get("notes") or "",
                 list_name=proj_title,
+                due=kt_due,
                 estimated_minutes=kt.get("estimated_minutes") or 30,
                 priority_score=prio,
                 energy=kt.get("energy") or "medium",
@@ -311,8 +330,8 @@ class DaemonService:
                     except Exception:
                         pass
 
-                logger.info(f"Syncing {len(plan.blocks)} schedule blocks to Google Calendar (force={force_calendar_sync})...")
-                synced = await asyncio.to_thread(self.gservices.sync_scheduled_blocks, plan.blocks)
+                logger.info(f"Syncing {len(plan.blocks)} schedule blocks to dedicated Google Calendar '{config.google.tasks_calendar_name}' (force={force_calendar_sync})...")
+                synced = await asyncio.to_thread(self.gservices.sync_scheduled_blocks, plan.blocks, self.db)
                 if not synced:
                     logger.warning("Google Calendar sync skipped or unauthenticated (local schedule plan saved successfully).")
 

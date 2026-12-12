@@ -449,6 +449,127 @@ class TestAuditFixes(unittest.TestCase):
         self.assertEqual(eval_tpl(cooled_tpl, 89.6, "°F"), "False")
         self.assertEqual(eval_tpl(cooled_tpl, 25.0, "°C"), "True")
 
+    def test_dedicated_tasks_calendar_creation_sync_and_primary_cleanup(self):
+        """
+        Verify sync_scheduled_blocks creates/targets the dedicated 'Monga Cal Tasks'
+        secondary calendar, cleans legacy 📌 blocks from 'primary', and detects invalid_grant.
+        """
+        from unittest.mock import MagicMock
+        from monga_cal.gservices import GoogleServicesManager, MONGA_BLOCK_PREFIX
+        from monga_cal.models import ScheduledBlock
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_db = Database(db_path_or_url=os.path.join(tmpdir, "gcal_test.db"))
+            mgr = GoogleServicesManager.__new__(GoogleServicesManager)
+            import threading
+            mgr._api_lock = threading.RLock()
+            mgr._connected = True
+            mgr.creds = MagicMock(valid=True)
+            mgr.auth_error = None
+            mgr.tasks_list_id = None
+            mgr.tasks_calendar_id = None
+            mgr.tz_info = ZoneInfo("America/Los_Angeles")
+            mgr._tasks_cache = None
+            mgr._events_cache = None
+            mgr._events_cache_key = None
+
+            cal_svc = MagicMock()
+            mgr.calendar_service = cal_svc
+
+            # Calendar list initially only has primary
+            cal_svc.calendarList().list().execute.return_value = {
+                "items": [{"id": "primary", "summary": "Rohan", "primary": True}]
+            }
+            # Creating secondary calendar returns new ID
+            cal_svc.calendars().insert().execute.return_value = {
+                "id": "monga_tasks_cal_123@group.calendar.google.com",
+                "summary": "Monga Cal Tasks",
+            }
+            cal_svc.calendarList().patch().execute.return_value = {}
+
+            inserted_calendars = []
+            deleted_calls = []
+
+            def fake_events_list(**kwargs):
+                m = MagicMock()
+                if kwargs.get("calendarId") == "primary":
+                    m.execute.return_value = {
+                        "items": [
+                            {"id": "legacy_1", "summary": f"{MONGA_BLOCK_PREFIX}Old Task", "extendedProperties": {"private": {"monga_block": "true"}}},
+                            {"id": "real_meeting", "summary": "Dentist Appt"},
+                        ]
+                    }
+                else:
+                    m.execute.return_value = {"items": []}
+                return m
+
+            def fake_insert(**kwargs):
+                inserted_calendars.append(kwargs.get("calendarId"))
+                return ("insert", kwargs)
+
+            def fake_delete(**kwargs):
+                deleted_calls.append((kwargs.get("calendarId"), kwargs.get("eventId")))
+                return ("delete", kwargs)
+
+            cal_svc.events().list.side_effect = fake_events_list
+            cal_svc.events().insert.side_effect = fake_insert
+            cal_svc.events().delete.side_effect = fake_delete
+
+            fake_batch = MagicMock()
+            cal_svc.new_batch_http_request.return_value = fake_batch
+
+            now = datetime(2026, 12, 12, 10, 0)
+            blocks = [
+                ScheduledBlock(
+                    task_id="t1",
+                    task_title="Pay property tax",
+                    start=now,
+                    end=now + timedelta(minutes=30),
+                    estimated_minutes=30,
+                    priority_score=1,
+                    energy="high",
+                    manager_directive="Focus",
+                )
+            ]
+
+            ok = mgr.sync_scheduled_blocks(blocks, db=test_db)
+            self.assertTrue(ok)
+            self.assertEqual(mgr.tasks_calendar_id, "monga_tasks_cal_123@group.calendar.google.com")
+            self.assertEqual(test_db.get_setting("tasks_calendar_id"), "monga_tasks_cal_123@group.calendar.google.com")
+            # Inserted into dedicated secondary calendar, NEVER primary
+            self.assertEqual(inserted_calendars, ["monga_tasks_cal_123@group.calendar.google.com"])
+            # Legacy block cleaned from primary, Dentist Appt untouched
+            self.assertEqual(deleted_calls, [("primary", "legacy_1")])
+            self.assertIsNotNone(test_db.get_setting("primary_blocks_cleaned_at"))
+
+            # Verify invalid_grant marks disconnected so UI banner surfaces
+            mgr._handle_api_error(Exception("('invalid_grant: Bad Request', {'error': 'invalid_grant'})"), "test")
+            self.assertFalse(mgr._connected)
+            self.assertIn("invalid_grant", mgr.auth_error)
+
+    def test_kids_standalone_route_and_full_width_calendar(self):
+        """
+        Verify GET /kids serves dedicated Kids Arena with theme injection and GET / no longer embeds Kids stage.
+        """
+        import asyncio
+        from monga_cal import main as m
+
+        orig_pref = m._theme_preference
+        try:
+            m._theme_preference = "light"
+            cal_html = asyncio.run(m.serve_index()).body.decode("utf-8")
+            kids_html = asyncio.run(m.serve_kids()).body.decode("utf-8")
+
+            self.assertNotIn("os-kids-stage", cal_html)
+            self.assertIn("os-workspace-full", cal_html)
+            self.assertIn("headerKidsBtn", cal_html)
+
+            self.assertIn("kidsProfilesGrid", kids_html)
+            self.assertIn('var serverPref = "light";', kids_html)
+            self.assertIn("headerCalendarBtn", kids_html)
+        finally:
+            m._theme_preference = orig_pref
+
 
 if __name__ == "__main__":
     unittest.main()

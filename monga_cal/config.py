@@ -13,6 +13,8 @@ logger = logging.getLogger(__name__)
 class GoogleConfig(BaseModel):
     tasks_list_name: str = "Monga Cal"
     calendar_id: str = "primary"
+    tasks_calendar_name: str = "Monga Cal Tasks"
+    tasks_calendar_id: Optional[str] = None
     timezone: str = "America/Los_Angeles"
 
 class ICloudConfig(BaseModel):

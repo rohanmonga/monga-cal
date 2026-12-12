@@ -31,6 +31,7 @@ class GoogleServicesManager:
         self.tasks_service = None
         self.calendar_service = None
         self.tasks_list_id = None
+        self.tasks_calendar_id: Optional[str] = None
         self.auth_error: Optional[str] = None
         self._active_flow: Optional[InstalledAppFlow] = None
         self._code_verifier: Optional[str] = None
@@ -63,6 +64,33 @@ class GoogleServicesManager:
             self._tasks_cache = None
             self._events_cache = None
             self._events_cache_key = None
+
+    def _handle_api_error(self, exc: Exception, context: str = "Google API"):
+        """Detect revoked/expired OAuth grants during API calls and mark disconnected so UI prompts reconnect."""
+        err_str = str(exc)
+        err_low = err_str.lower()
+        is_auth_err = (
+            type(exc).__name__ == "RefreshError"
+            or "invalid_grant" in err_low
+            or "token has been expired or revoked" in err_low
+            or "invalid_client" in err_low
+            or "invalid credentials" in err_low
+        )
+        if is_auth_err:
+            with self._api_lock:
+                self._connected = False
+                self.creds = None
+                self.tasks_service = None
+                self.calendar_service = None
+                self.tasks_list_id = None
+                self.tasks_calendar_id = None
+                self.auth_error = f"OAuth token expired or revoked ({err_str}). Please reconnect."
+                try:
+                    if os.path.exists("token.json"):
+                        os.rename("token.json", "token.json.expired")
+                except Exception:
+                    pass
+            logger.warning(f"Auth failure during {context}: marked Google Workspace disconnected.")
 
     def _authenticate(self, force: bool = False):
         with self._api_lock:
@@ -188,6 +216,8 @@ class GoogleServicesManager:
                     pass
                 self._expected_state = None
 
+                self.tasks_list_id = None
+                self.tasks_calendar_id = None
                 self.invalidate_cache()
                 self._authenticate(force=True)
                 logger.info("Successfully re-authenticated with Google OAuth and saved fresh token.json!")
@@ -222,6 +252,7 @@ class GoogleServicesManager:
                 return new_id
             except Exception as e:
                 logger.error(f"Error creating Google Task: {e}")
+                self._handle_api_error(e, "add_custom_task")
                 return task.id
 
     def get_or_create_monga_list_id(self) -> str:
@@ -252,7 +283,171 @@ class GoogleServicesManager:
                 return self.tasks_list_id
             except Exception as e:
                 logger.error(f"Error finding/creating Google Tasks list '{target_name}': {e}")
+                self._handle_api_error(e, "get_or_create_monga_list_id")
                 return "@default"
+
+    def get_or_create_tasks_calendar_id(self, db=None) -> Optional[str]:
+        """Find or create the dedicated secondary Google Calendar for AI-scheduled task blocks."""
+        with self._api_lock:
+            if self.tasks_calendar_id:
+                return self.tasks_calendar_id
+
+            if not self._connected:
+                self._authenticate()
+
+            if not self._connected or not self.calendar_service:
+                logger.error(f"Cannot resolve tasks calendar: Google API not connected ({self.auth_error})")
+                return None
+
+            target_name = (config.google.tasks_calendar_name or "Monga Cal Tasks").strip()
+            saved_id = config.google.tasks_calendar_id
+            if not saved_id and db is not None:
+                try:
+                    saved_id = db.get_setting("tasks_calendar_id")
+                except Exception as ex:
+                    logger.warning(f"Could not read tasks_calendar_id from DB: {ex}")
+
+            try:
+                calendars = []
+                page_token = None
+                while True:
+                    res = self.calendar_service.calendarList().list(
+                        maxResults=250,
+                        pageToken=page_token,
+                    ).execute()
+                    calendars.extend(res.get("items", []))
+                    page_token = res.get("nextPageToken")
+                    if not page_token:
+                        break
+
+                # 1. Match previously saved ID if it still exists and isn't primary
+                if saved_id and saved_id != "primary":
+                    for cal in calendars:
+                        if cal.get("id") == saved_id and not cal.get("primary"):
+                            self.tasks_calendar_id = saved_id
+                            logger.info(f"Using saved dedicated tasks calendar '{cal.get('summary')}' (ID: {saved_id})")
+                            return self.tasks_calendar_id
+
+                # 2. Match existing secondary calendar by summary name
+                for cal in calendars:
+                    if cal.get("primary"):
+                        continue
+                    if (cal.get("summary") or "").strip().lower() == target_name.lower():
+                        cal_id = cal.get("id")
+                        self.tasks_calendar_id = cal_id
+                        if db is not None and cal_id:
+                            try:
+                                db.save_setting("tasks_calendar_id", cal_id)
+                            except Exception:
+                                pass
+                        logger.info(f"Found existing dedicated tasks calendar '{target_name}' (ID: {cal_id})")
+                        return self.tasks_calendar_id
+
+                # 3. Create brand-new secondary Google Calendar so user can toggle tasks on/off independently
+                created = self.calendar_service.calendars().insert(
+                    body={
+                        "summary": target_name,
+                        "description": "AI-scheduled focus task blocks managed by Monga Cal. Toggle on/off freely in Google Calendar.",
+                        "timeZone": config.google.timezone,
+                    }
+                ).execute()
+                cal_id = created.get("id")
+                if not cal_id:
+                    logger.error("Google Calendar API created calendar without returning an id.")
+                    return None
+
+                # Select and style nicely in user's CalendarList (best-effort)
+                try:
+                    self.calendar_service.calendarList().patch(
+                        calendarId=cal_id,
+                        body={"colorId": "9", "selected": True},
+                    ).execute()
+                except Exception as style_ex:
+                    logger.debug(f"Optional calendarList style patch skipped: {style_ex}")
+
+                self.tasks_calendar_id = cal_id
+                if db is not None:
+                    try:
+                        db.save_setting("tasks_calendar_id", cal_id)
+                    except Exception:
+                        pass
+                logger.info(f"Created new dedicated Google Calendar '{target_name}' (ID: {cal_id})")
+                return self.tasks_calendar_id
+
+            except Exception as e:
+                logger.error(f"Error finding/creating dedicated tasks calendar '{target_name}': {e}")
+                self._handle_api_error(e, "get_or_create_tasks_calendar_id")
+                return None
+
+    def cleanup_legacy_primary_blocks(self, db=None) -> int:
+        """Removes legacy Monga Cal 📌 blocks from the user's primary calendar after migrating to the dedicated calendar."""
+        with self._api_lock:
+            if not self._connected:
+                self._authenticate()
+
+            if not self._connected or not self.calendar_service:
+                return 0
+
+            primary_id = config.google.calendar_id or "primary"
+            target_id = self.get_or_create_tasks_calendar_id(db=db)
+            if not target_id or target_id == primary_id:
+                return 0
+
+            try:
+                start_search = (datetime.now(self.tz_info) - timedelta(days=7)).isoformat()
+                end_search = (datetime.now(self.tz_info) + timedelta(days=30)).isoformat()
+
+                legacy_ids: List[str] = []
+                page_token = None
+                while True:
+                    res = self.calendar_service.events().list(
+                        calendarId=primary_id,
+                        timeMin=start_search,
+                        timeMax=end_search,
+                        singleEvents=True,
+                        maxResults=250,
+                        pageToken=page_token,
+                    ).execute()
+                    for ev in res.get("items", []):
+                        priv = ev.get("extendedProperties", {}).get("private", {})
+                        summary = ev.get("summary", "")
+                        if priv.get("monga_block") == "true" or summary.startswith(MONGA_BLOCK_PREFIX):
+                            if ev.get("id"):
+                                legacy_ids.append(ev["id"])
+                    page_token = res.get("nextPageToken")
+                    if not page_token:
+                        break
+
+                if legacy_ids:
+                    def batch_cb(req_id, resp, exc):
+                        if exc is not None:
+                            logger.warning(f"Primary cleanup batch #{req_id} error: {exc}")
+
+                    chunk_size = 5
+                    for i in range(0, len(legacy_ids), chunk_size):
+                        chunk = legacy_ids[i:i + chunk_size]
+                        batch = self.calendar_service.new_batch_http_request(callback=batch_cb)
+                        for idx, ev_id in enumerate(chunk):
+                            batch.add(
+                                self.calendar_service.events().delete(calendarId=primary_id, eventId=ev_id),
+                                request_id=str(i + idx),
+                            )
+                        batch.execute()
+                        if i + chunk_size < len(legacy_ids):
+                            time.sleep(0.3)
+
+                    logger.info(f"Cleaned up {len(legacy_ids)} legacy Monga Cal blocks from primary calendar.")
+
+                if db is not None:
+                    try:
+                        db.save_setting("primary_blocks_cleaned_at", datetime.now().isoformat())
+                    except Exception:
+                        pass
+                return len(legacy_ids)
+            except Exception as e:
+                logger.error(f"Error cleaning up legacy primary calendar blocks: {e}")
+                self._handle_api_error(e, "cleanup_legacy_primary_blocks")
+                return 0
 
     def fetch_tasks(self) -> List[Task]:
         with self._api_lock:
@@ -313,6 +508,7 @@ class GoogleServicesManager:
                 self._tasks_cache_time = now_time
             except Exception as e:
                 logger.error(f"Error fetching Google Tasks from list '{config.google.tasks_list_name}': {e}")
+                self._handle_api_error(e, "fetch_tasks")
                 return []
 
             return tasks
@@ -369,6 +565,7 @@ class GoogleServicesManager:
 
             except Exception as e:
                 logger.error(f"Error syncing completed tasks from Google Tasks: {e}")
+                self._handle_api_error(e, "sync_completed_tasks_from_google")
 
             return imported_count
 
@@ -455,18 +652,24 @@ class GoogleServicesManager:
                 logger.info(f"Successfully fetched {len(slots)} fixed events from Google Calendar.")
             except Exception as e:
                 logger.error(f"Error fetching Google Calendar events: {e}")
+                self._handle_api_error(e, "fetch_fixed_events")
                 return []
 
             return slots
 
-    def sync_scheduled_blocks(self, blocks: List[ScheduledBlock]) -> bool:
-        """NATIVE GOOGLE API BATCH SYNC: Combines all differential operations into rate-limited chunks."""
+    def sync_scheduled_blocks(self, blocks: List[ScheduledBlock], db=None) -> bool:
+        """NATIVE GOOGLE API BATCH SYNC: Writes scheduled task blocks to dedicated secondary calendar ('Monga Cal Tasks')."""
         with self._api_lock:
             if not self._connected:
                 self._authenticate()
 
             if not self._connected or not self.calendar_service:
                 logger.error(f"Cannot sync schedule blocks to Google Calendar: Google API not connected ({self.auth_error})")
+                return False
+
+            target_cal_id = self.get_or_create_tasks_calendar_id(db=db)
+            if not target_cal_id:
+                logger.error("Cannot sync schedule blocks: dedicated tasks calendar could not be resolved.")
                 return False
 
             t0 = time.time()
@@ -478,7 +681,7 @@ class GoogleServicesManager:
                 page_token = None
                 while True:
                     events_result = self.calendar_service.events().list(
-                        calendarId=config.google.calendar_id,
+                        calendarId=target_cal_id,
                         timeMin=start_search,
                         timeMax=end_search,
                         singleEvents=True,
@@ -545,34 +748,43 @@ class GoogleServicesManager:
                     if t_id and t_id not in matched_task_ids:
                         tasks_to_run.append(("delete", ev["id"], None))
 
-                if not tasks_to_run:
-                    logger.info(f"Differential Batch Sync: All {len(blocks)} blocks up to date on Google Calendar. (0 API calls made in {round(time.time() - t0, 3)}s)")
-                    return True
+                if tasks_to_run:
+                    def batch_callback(request_id, response, exception):
+                        if exception is not None:
+                            logger.warning(f"Batch request #{request_id} error: {exception}")
 
-                def batch_callback(request_id, response, exception):
-                    if exception is not None:
-                        logger.warning(f"Batch request #{request_id} error: {exception}")
+                    chunk_size = 5
+                    for i in range(0, len(tasks_to_run), chunk_size):
+                        chunk = tasks_to_run[i:i + chunk_size]
+                        batch = self.calendar_service.new_batch_http_request(callback=batch_callback)
+                        for idx, (op_type, ev_id, body) in enumerate(chunk):
+                            if op_type == "insert":
+                                req = self.calendar_service.events().insert(calendarId=target_cal_id, body=body)
+                            elif op_type == "patch":
+                                req = self.calendar_service.events().patch(calendarId=target_cal_id, eventId=ev_id, body=body)
+                            elif op_type == "delete":
+                                req = self.calendar_service.events().delete(calendarId=target_cal_id, eventId=ev_id)
+                            batch.add(req, request_id=str(i + idx))
+                        batch.execute()
+                        if i + chunk_size < len(tasks_to_run):
+                            time.sleep(0.3)
 
-                chunk_size = 5
-                for i in range(0, len(tasks_to_run), chunk_size):
-                    chunk = tasks_to_run[i:i + chunk_size]
-                    batch = self.calendar_service.new_batch_http_request(callback=batch_callback)
-                    for idx, (op_type, ev_id, body) in enumerate(chunk):
-                        if op_type == "insert":
-                            req = self.calendar_service.events().insert(calendarId=config.google.calendar_id, body=body)
-                        elif op_type == "patch":
-                            req = self.calendar_service.events().patch(calendarId=config.google.calendar_id, eventId=ev_id, body=body)
-                        elif op_type == "delete":
-                            req = self.calendar_service.events().delete(calendarId=config.google.calendar_id, eventId=ev_id)
-                        batch.add(req, request_id=str(i + idx))
-                    batch.execute()
-                    if i + chunk_size < len(tasks_to_run):
-                        time.sleep(0.3)
+                    logger.info(f"Native Google API Batch Sync to '{config.google.tasks_calendar_name}': Executed {len(tasks_to_run)} operations for {len(blocks)} blocks in {round(time.time() - t0, 3)}s.")
+                else:
+                    logger.info(f"Differential Batch Sync to '{config.google.tasks_calendar_name}': All {len(blocks)} blocks up to date. (0 API calls made in {round(time.time() - t0, 3)}s)")
 
-                logger.info(f"Native Google API Batch Sync: Executed {len(tasks_to_run)} operations for {len(blocks)} blocks in {round(time.time() - t0, 3)}s.")
+                # One-time automatic migration: remove legacy 📌 blocks from primary calendar
+                if db is not None and target_cal_id != (config.google.calendar_id or "primary"):
+                    try:
+                        if not db.get_setting("primary_blocks_cleaned_at"):
+                            self.cleanup_legacy_primary_blocks(db=db)
+                    except Exception as clean_ex:
+                        logger.warning(f"Primary calendar cleanup deferred: {clean_ex}")
+
                 return True
             except Exception as e:
                 logger.error(f"Error executing native Google API batch sync: {e}")
+                self._handle_api_error(e, "sync_scheduled_blocks")
                 return False
 
     @staticmethod
@@ -612,6 +824,7 @@ class GoogleServicesManager:
                 return True
             except Exception as e:
                 logger.error(f"Error marking task complete in Google Tasks: {e}")
+                self._handle_api_error(e, "mark_task_complete")
                 return False
 
     def update_task_due(self, task_id: str, due_date: Optional[str]) -> bool:
@@ -649,6 +862,7 @@ class GoogleServicesManager:
                 return True
             except Exception as e:
                 logger.error(f"Error updating task due date in Google Tasks: {e}")
+                self._handle_api_error(e, "update_task_due")
                 return False
 
 gservices_manager = GoogleServicesManager()
