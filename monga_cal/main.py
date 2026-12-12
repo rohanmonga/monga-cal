@@ -122,6 +122,9 @@ class TaskDueUpdateRequest(BaseModel):
 class ThemePreferenceRequest(BaseModel):
     preference: str
 
+class KidsPrizeRequest(BaseModel):
+    prize: str
+
 @app.get("/api/status")
 def get_status():
     st = daemon_service.status.model_dump(mode="json")
@@ -302,20 +305,22 @@ async def get_plan(force_solve: bool = False):
 
     # Fast in-memory cached path (prevents 9 DB queries + Google API calls every 30s per client)
     if not force_solve and _plan_cache is not None and (time.monotonic() - _plan_cache_ts) < PLAN_CACHE_TTL_SECONDS:
+        live_theme = await asyncio.to_thread(_read_shared_theme_preference)
         return {
             **_plan_cache,
             "status": get_status(),
             "tablet_screen": {"sleeping": _tablet_screen_sleeping},
-            "theme_preference": _theme_preference,
+            "theme_preference": live_theme,
         }
 
     async with _plan_cache_lock:
         if not force_solve and _plan_cache is not None and (time.monotonic() - _plan_cache_ts) < PLAN_CACHE_TTL_SECONDS:
+            live_theme = await asyncio.to_thread(_read_shared_theme_preference)
             return {
                 **_plan_cache,
                 "status": get_status(),
                 "tablet_screen": {"sleeping": _tablet_screen_sleeping},
-                "theme_preference": _theme_preference,
+                "theme_preference": live_theme,
             }
 
         existing_plan_raw = await asyncio.to_thread(daemon_service.db.get_latest_plan)
@@ -407,21 +412,39 @@ async def update_logged_hours(record_id: int, req: UpdateLoggedHoursRequest):
     logger.info(f"Updated completed task #{record_id} logged time to {req.actual_minutes}m")
     return {"message": f"Updated record #{record_id} logged time to {req.actual_minutes} minutes"}
 
+DEFAULT_KIDS_PRIZE = "🍦 Ice Cream or Movie Pick"
+
+def _with_kids_prize(summary: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        prize = daemon_service.db.get_setting("kids_prize_goal")
+    except Exception:
+        prize = None
+    return {**(summary or {}), "prize_goal": prize or DEFAULT_KIDS_PRIZE}
+
 @app.get("/api/kids/stars")
 async def get_kids_stars():
-    return await asyncio.to_thread(daemon_service.db.get_kids_star_summary)
+    summary = await asyncio.to_thread(daemon_service.db.get_kids_star_summary)
+    return await asyncio.to_thread(_with_kids_prize, summary)
 
 @app.post("/api/kids/stars")
 async def award_kid_star(req: KidStarRequest):
     summary = await asyncio.to_thread(daemon_service.db.add_kid_star, req.kid_name, req.delta, req.chore or "")
     logger.info(f"Awarded {req.delta} star(s) to {req.kid_name} for '{req.chore or 'general chore'}'")
-    return summary
+    return await asyncio.to_thread(_with_kids_prize, summary)
 
 @app.delete("/api/kids/stars/{star_id}")
 @app.post("/api/kids/stars/{star_id}/delete")
 async def delete_kid_star(star_id: int):
     await asyncio.to_thread(daemon_service.db.delete_kid_star, star_id)
-    return await asyncio.to_thread(daemon_service.db.get_kids_star_summary)
+    summary = await asyncio.to_thread(daemon_service.db.get_kids_star_summary)
+    return await asyncio.to_thread(_with_kids_prize, summary)
+
+@app.post("/api/kids/prize")
+async def set_kids_prize(req: KidsPrizeRequest):
+    prize = (req.prize or "").strip()[:80] or DEFAULT_KIDS_PRIZE
+    await asyncio.to_thread(daemon_service.db.save_setting, "kids_prize_goal", prize)
+    logger.info(f"Updated kids 10-star prize goal to '{prize}'")
+    return {"status": "ok", "prize_goal": prize}
 
 @app.post("/api/tasks")
 async def add_task(req: AddTaskRequest):
@@ -626,9 +649,20 @@ async def toggle_tablet():
     else:
         return await sleep_tablet()
 
+def _read_shared_theme_preference() -> str:
+    global _theme_preference
+    try:
+        val = daemon_service.db.get_setting("theme_preference")
+        if isinstance(val, str) and val in ALLOWED_THEME_PREFS:
+            _theme_preference = val
+    except Exception:
+        pass
+    return _theme_preference if _theme_preference in ALLOWED_THEME_PREFS else "auto"
+
 @app.get("/api/theme")
 async def get_theme_preference():
-    return {"preference": _theme_preference}
+    pref = await asyncio.to_thread(_read_shared_theme_preference)
+    return {"preference": pref}
 
 @app.post("/api/theme")
 async def set_theme_preference_api(req: ThemePreferenceRequest):
@@ -652,7 +686,7 @@ def _render_themed_html(filename: str) -> HTMLResponse:
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
     # Inject global theme preference directly into initial HTML so brand-new devices render with zero flash
-    safe_pref = _theme_preference if _theme_preference in ALLOWED_THEME_PREFS else "auto"
+    safe_pref = _read_shared_theme_preference()
     content = content.replace("/*__INITIAL_THEME__*/ null", f'"{safe_pref}"')
     return HTMLResponse(
         content=content,

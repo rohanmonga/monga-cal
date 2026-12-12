@@ -37,22 +37,19 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="app.css?v=29">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="app.css?v=30">
 </head>
-<body>
+<body class="editorial-v30">
 
   <div class="hub-container">
     
-    <!-- ZONE A: TOP COMMAND & TELEMETRY BAR -->
-    <header class="hub-header">
+    <!-- ZONE A: EDITORIAL MASTHEAD -->
+    <header class="hub-header editorial-masthead">
       <div class="header-brand-group">
-        <div class="brand-logo-badge" aria-hidden="true">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-        </div>
         <div class="brand-meta">
           <div class="brand-title-row">
-            <h1 class="brand-title">Monga OS</h1>
+            <h1 class="brand-title editorial-wordmark">Monga<span class="editorial-dot">.</span></h1>
             <span class="solver-engine-pill" id="solverTelemetryBadge" title="OR-Tools CP-SAT Autonomous Scheduler">CP-SAT</span>
           </div>
           <div class="status-indicator-pill" id="headerStatusPill" title="Click to manage Google Workspace connection">
@@ -60,26 +57,33 @@
             <span id="headerStatusText">Live Google Sync</span>
           </div>
         </div>
+
+        <!-- UNIFIED OS SCREEN SWITCHER -->
+        <nav class="os-screen-switcher" aria-label="Workspace Screens">
+          <span class="os-switch-pill active">Calendar</span>
+          <a href="/dashboard-kanban" target="_top" class="os-switch-pill" id="headerKanbanBtn">Kanban</a>
+          <a href="/dashboard-kids" target="_top" class="os-switch-pill" id="headerKidsBtn">★ Kids</a>
+        </nav>
       </div>
 
       <!-- INLINE AI QUICK-CAPTURE OMNIBAR (⌘K) -->
       <form class="omnibar-form" id="quickCaptureForm" autocomplete="off">
-        <span class="omnibar-spark">⚡</span>
+        <span class="omnibar-spark">✦</span>
         <input
           type="text"
           class="omnibar-input"
           id="quickCaptureInput"
-          placeholder="Quick capture task with AI... (Press ⌘K or / to focus, Enter to schedule)"
+          placeholder="Quick capture task... (⌘K or /)"
           autocomplete="off"
         >
-        <button type="button" class="omnibar-prio-pill prio-2" id="quickCapturePrioBtn" title="Click to cycle priority for quick capture">P2 High</button>
-        <button type="submit" class="omnibar-submit-btn" id="quickCaptureSubmitBtn" title="AI Estimate & Schedule Now">
-          <span>Schedule</span>
+        <button type="button" class="omnibar-prio-pill prio-2" id="quickCapturePrioBtn" title="Click to cycle priority">P2</button>
+        <button type="submit" class="omnibar-submit-btn" id="quickCaptureSubmitBtn" title="Schedule with AI">
+          <span>Add</span>
           <kbd class="omnibar-kbd">↵</kbd>
         </button>
       </form>
 
-      <!-- RIGHT TELEMETRY: WALL CLOCK + HARDWARE DOCK -->
+      <!-- RIGHT CLUSTER: EDITORIAL CLOCK + CALM CONTROLS -->
       <div class="header-right-cluster">
         <div class="hub-clock-widget">
           <div class="clock-display" id="clockTime">--:--</div>
@@ -87,29 +91,10 @@
         </div>
 
         <div class="header-actions">
-          <button class="hub-action-btn primary" id="openAddTaskBtn" title="Open Full Task Modal (Shortcut: N)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-            <span>New</span>
+          <button class="hub-action-btn primary" id="openAddTaskBtn" title="New Task (N)">
+            <span>+ Task</span>
           </button>
-          <button class="hub-action-btn secondary" id="rescheduleBtn" title="Re-Solve Schedule with CP-SAT">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
-            <span>Solve</span>
-          </button>
-          <a href="/dashboard-kanban" target="_top" class="hub-action-btn secondary" id="headerKanbanBtn" title="Open Projects Kanban" style="text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line><line x1="15" y1="3" x2="15" y2="21"></line></svg>
-            <span>Kanban</span>
-          </a>
-          <a href="/dashboard-kids" target="_top" class="hub-action-btn star-btn" id="headerKidsBtn" title="Open Kids Chore Stars Arena" style="text-decoration:none; display:inline-flex; align-items:center; gap:5px;">
-            <span>⭐</span>
-            <span>Kids</span>
-          </a>
-          <button class="hub-icon-btn" id="tabHistoryToggleBtn" title="Completed Task Audit Log">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-          </button>
-          <button class="hub-icon-btn" id="toggleFullscreenBtn" title="Toggle Kiosk Fullscreen (Wall Tablet)">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
-          </button>
-          <button class="hub-icon-btn" id="themeToggleBtn" title="Toggle Day/Night Theme">
+          <button class="hub-icon-btn" id="themeToggleBtn" title="Cycle Day/Night Theme">
             <span id="themeToggleIcon" style="display:inline-flex;align-items:center;justify-content:center;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
             </span>
@@ -117,9 +102,16 @@
           <button class="hub-icon-btn" id="toggleScreenBtn" title="Sleep Tablet Screen">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line></svg>
           </button>
-          <button class="hub-icon-btn" id="openSettingsBtn" title="Schedule & Display Settings">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0-2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-          </button>
+          <!-- CLEAN OVERFLOW MENU FOR SECONDARY UTILITIES -->
+          <div class="cal-overflow-wrap">
+            <button class="hub-icon-btn" id="calToolsMenuBtn" title="More Tools (Solve, History, Fullscreen, Settings)">⋯</button>
+            <div class="cal-overflow-popover hidden" id="calToolsPopover">
+              <button type="button" class="cal-overflow-item" id="rescheduleBtn">↻ Re-Solve Schedule (CP-SAT)</button>
+              <button type="button" class="cal-overflow-item" id="tabHistoryToggleBtn">🕒 Completed Audit Log</button>
+              <button type="button" class="cal-overflow-item" id="toggleFullscreenBtn">⛶ Toggle Fullscreen</button>
+              <button type="button" class="cal-overflow-item" id="openSettingsBtn">⚙ Schedule & Display Settings</button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -454,6 +446,6 @@
   <!-- Non-Blocking Toast Notification Stack -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="app.js?v=29"></script>
+  <script src="app.js?v=30"></script>
 </body>
 </html>

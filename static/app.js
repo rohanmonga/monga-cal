@@ -341,6 +341,63 @@ function initEventListeners() {
     });
   }
 
+  // Editorial Calendar Overflow Tools Popover (⋯)
+  const calToolsMenuBtn = document.getElementById('calToolsMenuBtn');
+  const calToolsPopover = document.getElementById('calToolsPopover');
+  if (calToolsMenuBtn && calToolsPopover) {
+    calToolsMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      calToolsPopover.classList.toggle('hidden');
+    });
+    calToolsPopover.querySelectorAll('.cal-overflow-item').forEach(btn => {
+      btn.addEventListener('click', () => calToolsPopover.classList.add('hidden'));
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.cal-overflow-wrap')) {
+        calToolsPopover.classList.add('hidden');
+      }
+    });
+  }
+
+  // Customizable 10-Star Kids Prize Goal Modal
+  const kidsPrizeBannerBtn = document.getElementById('kidsPrizeBannerBtn');
+  const editPrizeModal = document.getElementById('editPrizeModal');
+  const prizeGoalInput = document.getElementById('prizeGoalInput');
+  const cancelPrizeModalBtn = document.getElementById('cancelPrizeModalBtn');
+  const savePrizeModalBtn = document.getElementById('savePrizeModalBtn');
+  if (kidsPrizeBannerBtn && editPrizeModal && prizeGoalInput) {
+    kidsPrizeBannerBtn.addEventListener('click', () => {
+      prizeGoalInput.value = (currentKidsData && currentKidsData.prize_goal) || '🍦 Ice Cream or Movie Pick';
+      editPrizeModal.classList.add('active');
+      prizeGoalInput.focus();
+    });
+    document.querySelectorAll('.prize-preset-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        prizeGoalInput.value = chip.dataset.prize || '';
+      });
+    });
+    cancelPrizeModalBtn?.addEventListener('click', () => editPrizeModal.classList.remove('active'));
+    savePrizeModalBtn?.addEventListener('click', async () => {
+      const prize = prizeGoalInput.value.trim();
+      editPrizeModal.classList.remove('active');
+      try {
+        const res = await fetch(`${API_BASE}/api/kids/prize`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prize })
+        });
+        if (res.ok) {
+          const d = await res.json();
+          if (currentKidsData) currentKidsData.prize_goal = d.prize_goal;
+          renderKidsStarWidget();
+          showToast(`🎯 Prize updated: ${d.prize_goal}`, 'success');
+        }
+      } catch (err) {
+        showToast('Could not save prize', 'error');
+      }
+    });
+  }
+
   // Tablet Screen Toggle Button in Header (delegates to Home Assistant automations.yaml)
   const toggleScreenBtn = document.getElementById('toggleScreenBtn');
   if (toggleScreenBtn) {
@@ -748,23 +805,86 @@ function getKidRankInfo(totalStars) {
   return { level, title: 'Supernova Legend', icon: '👑' };
 }
 
+function burstKidsConfetti(originX, originY) {
+  const canvas = document.getElementById('kidsConfettiCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+
+  const colors = ['#fbbf24', '#f59e0b', '#38bdf8', '#34d399', '#f472b6', '#a78bfa', '#fb7185'];
+  const particles = [];
+  for (let i = 0; i < 42; i++) {
+    const angle = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.4;
+    const speed = 4 + Math.random() * 7;
+    particles.push({
+      x: originX,
+      y: originY,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 4,
+      size: 5 + Math.random() * 6,
+      color: colors[i % colors.length],
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.25,
+      alpha: 1
+    });
+  }
+
+  let frame = 0;
+  function tick() {
+    frame++;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.28;
+      p.rot += p.vrot;
+      p.alpha = Math.max(0, 1 - frame / 46);
+      if (p.alpha > 0.02) alive = true;
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+      ctx.restore();
+    }
+    if (alive && frame < 50) {
+      requestAnimationFrame(tick);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
 function renderKidsStarWidget() {
   const kidsProfilesGrid = document.getElementById('kidsProfilesGrid');
   const kidsTimeseriesChart = document.getElementById('kidsTimeseriesChart');
   const recentChoresTicker = document.getElementById('recentChoresTicker');
   const kidsArenaTotalBadge = document.getElementById('kidsArenaTotalBadge');
+  const kidsPrizeGoalText = document.getElementById('kidsPrizeGoalText');
 
   if (!kidsProfilesGrid || !currentKidsData.kids) return;
 
   const MILESTONE_STEP = 10;
+  const prizeGoal = currentKidsData.prize_goal || '🍦 Ice Cream or Movie Pick';
+  if (kidsPrizeGoalText) {
+    kidsPrizeGoalText.textContent = prizeGoal;
+  }
+
   const totalFamilyStars = currentKidsData.kids.reduce((sum, k) => sum + (k.total_stars || 0), 0);
   if (kidsArenaTotalBadge) {
     kidsArenaTotalBadge.textContent = `🏆 ${totalFamilyStars} Family Star${totalFamilyStars === 1 ? '' : 's'}`;
   }
 
   const maxKidStars = Math.max(0, ...currentKidsData.kids.map(k => k.total_stars || 0));
+  const isArcade = document.body.classList.contains('kids-arcade-body');
 
-  // 1. Render Spacious Full-Stage Kid Hero Cards
+  // 1. Render Vibrant Tactile Arcade Hero Cards
   kidsProfilesGrid.innerHTML = '';
   currentKidsData.kids.forEach(kid => {
     const card = document.createElement('div');
@@ -786,51 +906,124 @@ function renderKidsStarWidget() {
       starSlotsHtml += `<span class="kid-star-slot ${isEarned ? 'earned' : 'empty'}" title="Star ${i} of ${MILESTONE_STEP}">${isEarned ? '★' : '☆'}</span>`;
     }
 
-    card.innerHTML = `
-      <div class="kid-card-top-bar">
-        <span class="kid-level-badge">${rank.icon} LVL ${rank.level} · ${rank.title}</span>
-        ${isLeading ? `<span class="kid-leader-pill">👑 Leader</span>` : `<span class="kid-today-stars">+${kid.today_stars} today</span>`}
-      </div>
+    if (isArcade) {
+      card.innerHTML = `
+        <div class="arcade-hero-banner">
+          <div class="arcade-banner-top">
+            <span class="arcade-level-pill">${rank.icon} LVL ${rank.level} · ${rank.title}</span>
+            ${isLeading ? `<span class="arcade-leader-pill">👑 LEADER</span>` : `<span class="arcade-level-pill">+${kid.today_stars} today</span>`}
+          </div>
+          <div class="arcade-identity-row">
+            <div class="arcade-avatar-wrap">
+              <div class="arcade-avatar-badge">${isVivaan ? '🚀' : '⚡'}</div>
+              <div>
+                <div class="arcade-kid-name">${escapeHtml(kid.kid_name)}</div>
+                <div class="arcade-today-sub">${kid.today_stars > 0 ? `+${kid.today_stars} earned today!` : 'Ready to earn stars!'}</div>
+              </div>
+            </div>
+            <div class="arcade-big-score" title="${total} Total Stars">
+              <span>${total}</span>
+              <span>★</span>
+            </div>
+          </div>
+        </div>
 
-      <div class="kid-hero-identity">
-        <div class="kid-avatar ${isVivaan ? 'vivaan' : 'vrihaan'}">${isVivaan ? '🚀' : '⚡'}</div>
-        <div class="kid-identity-text">
-          <div class="kid-name">${escapeHtml(kid.kid_name)}</div>
-          <div class="kid-streak-sub">+${kid.today_stars} earned today</div>
-        </div>
-        <div class="kid-stars-count" title="${total} Total Stars">
-          <span>${total}</span>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-        </div>
-      </div>
+        <div class="arcade-card-body">
+          <div>
+            <div class="arcade-goal-header">
+              <span>🎯 ${nextTierTarget}★ Prize: ${escapeHtml(prizeGoal)}</span>
+              <span class="arcade-goal-remaining">${starsToNext}★ to go!</span>
+            </div>
+            <div class="kid-star-slots-grid" aria-label="${filledSlots} of ${MILESTONE_STEP} stars">
+              ${starSlotsHtml}
+            </div>
+            <div class="kid-goal-track">
+              <div class="kid-goal-fill" style="width:${goalPct}%;"></div>
+            </div>
+          </div>
 
-      <div class="kid-goal-wrapper">
-        <div class="kid-goal-label">
-          <span>Next Milestone (${nextTierTarget}★ Prize)</span>
-          <span>${starsToNext}★ to go</span>
-        </div>
-        <div class="kid-star-slots-grid" aria-label="${filledSlots} of ${MILESTONE_STEP} stars toward next reward">
-          ${starSlotsHtml}
-        </div>
-        <div class="kid-goal-track">
-          <div class="kid-goal-fill" style="width:${goalPct}%;"></div>
-        </div>
-      </div>
+          <div class="arcade-missions-row">
+            <button type="button" class="arcade-mission-btn" data-chore="Practiced Piano">
+              <span class="arcade-mission-emoji">🎹</span>
+              <span>Piano</span>
+            </button>
+            <button type="button" class="arcade-mission-btn" data-chore="Finished Homework">
+              <span class="arcade-mission-emoji">📚</span>
+              <span>Homework</span>
+            </button>
+            <button type="button" class="arcade-mission-btn" data-chore="Cleaned Room">
+              <span class="arcade-mission-emoji">🧹</span>
+              <span>Tidy Room</span>
+            </button>
+            <button type="button" class="arcade-mission-btn" data-chore="Helped Family">
+              <span class="arcade-mission-emoji">🤝</span>
+              <span>Helped Out</span>
+            </button>
+          </div>
 
-      <button class="btn-instant-star" data-kid="${escapeHtml(kid.kid_name)}">
-        <span>⭐ Award +1 Star</span>
-      </button>
-    `;
+          <button class="btn-instant-star" data-kid="${escapeHtml(kid.kid_name)}">
+            <span>⭐ +1 STAR FOR ${escapeHtml(kid.kid_name).toUpperCase()}!</span>
+          </button>
+        </div>
+      `;
+    } else {
+      card.innerHTML = `
+        <div class="kid-card-top-bar">
+          <span class="kid-level-badge">${rank.icon} LVL ${rank.level} · ${rank.title}</span>
+          ${isLeading ? `<span class="kid-leader-pill">👑 Leader</span>` : `<span class="kid-today-stars">+${kid.today_stars} today</span>`}
+        </div>
+
+        <div class="kid-hero-identity">
+          <div class="kid-avatar ${isVivaan ? 'vivaan' : 'vrihaan'}">${isVivaan ? '🚀' : '⚡'}</div>
+          <div class="kid-identity-text">
+            <div class="kid-name">${escapeHtml(kid.kid_name)}</div>
+            <div class="kid-streak-sub">+${kid.today_stars} earned today</div>
+          </div>
+          <div class="kid-stars-count" title="${total} Total Stars">
+            <span>${total}</span>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="#f59e0b" stroke="#d97706" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+          </div>
+        </div>
+
+        <div class="kid-goal-wrapper">
+          <div class="kid-goal-label">
+            <span>Next Milestone (${nextTierTarget}★ Prize)</span>
+            <span>${starsToNext}★ to go</span>
+          </div>
+          <div class="kid-star-slots-grid" aria-label="${filledSlots} of ${MILESTONE_STEP} stars toward next reward">
+            ${starSlotsHtml}
+          </div>
+          <div class="kid-goal-track">
+            <div class="kid-goal-fill" style="width:${goalPct}%;"></div>
+          </div>
+        </div>
+
+        <button class="btn-instant-star" data-kid="${escapeHtml(kid.kid_name)}">
+          <span>⭐ Award +1 Star</span>
+        </button>
+      `;
+    }
 
     const instantBtn = card.querySelector('.btn-instant-star');
     if (instantBtn) {
       instantBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        const rect = instantBtn.getBoundingClientRect();
+        burstKidsConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2);
         card.classList.add('star-reward-active');
         setTimeout(() => card.classList.remove('star-reward-active'), 450);
         awardStar(kid.kid_name, 1, 'Quick Star Reward');
       });
     }
+
+    card.querySelectorAll('.arcade-mission-btn').forEach(mBtn => {
+      mBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const rect = mBtn.getBoundingClientRect();
+        burstKidsConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        awardStar(kid.kid_name, 1, mBtn.dataset.chore || 'Chore Completed');
+      });
+    });
 
     kidsProfilesGrid.appendChild(card);
   });

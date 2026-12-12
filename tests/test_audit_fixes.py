@@ -554,21 +554,33 @@ class TestAuditFixes(unittest.TestCase):
         import asyncio
         from monga_cal import main as m
 
+        orig_db = m.daemon_service.db
         orig_pref = m._theme_preference
-        try:
-            m._theme_preference = "light"
-            cal_html = asyncio.run(m.serve_index()).body.decode("utf-8")
-            kids_html = asyncio.run(m.serve_kids()).body.decode("utf-8")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_db = Database(db_path_or_url=os.path.join(tmpdir, "kids_route_test.db"))
+            try:
+                m.daemon_service.db = test_db
+                asyncio.run(m.set_theme_preference_api(m.ThemePreferenceRequest(preference="light")))
+                prize_res = asyncio.run(m.set_kids_prize(m.KidsPrizeRequest(prize="🍦 Ice Cream Trip")))
+                self.assertEqual(prize_res["prize_goal"], "🍦 Ice Cream Trip")
+                stars_res = asyncio.run(m.get_kids_stars())
+                self.assertEqual(stars_res["prize_goal"], "🍦 Ice Cream Trip")
 
-            self.assertNotIn("os-kids-stage", cal_html)
-            self.assertIn("os-workspace-full", cal_html)
-            self.assertIn("headerKidsBtn", cal_html)
+                cal_html = asyncio.run(m.serve_index()).body.decode("utf-8")
+                kids_html = asyncio.run(m.serve_kids()).body.decode("utf-8")
 
-            self.assertIn("kidsProfilesGrid", kids_html)
-            self.assertIn('var serverPref = "light";', kids_html)
-            self.assertIn("headerCalendarBtn", kids_html)
-        finally:
-            m._theme_preference = orig_pref
+                self.assertNotIn("os-kids-stage", cal_html)
+                self.assertIn("os-workspace-full", cal_html)
+                self.assertIn("headerKidsBtn", cal_html)
+                self.assertIn("editorial-v30", cal_html)
+
+                self.assertIn("kidsProfilesGrid", kids_html)
+                self.assertIn('var serverPref = "light";', kids_html)
+                self.assertIn("kidsPrizeBannerBtn", kids_html)
+                self.assertIn("headerCalendarBtn", kids_html)
+            finally:
+                m.daemon_service.db = orig_db
+                m._theme_preference = orig_pref
 
 
 if __name__ == "__main__":

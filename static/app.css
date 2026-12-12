@@ -3325,3 +3325,758 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ================================================================
+   V30 WARM EDITORIAL & TACTILE OVERHAUL (UNIFIED WITH KANBAN)
+   + JOYFUL TACTILE ARCADE FOR KIDS ARENA
+   ================================================================ */
+:root,
+[data-theme="light"] {
+  --ed-canvas: #f4f1ea;
+  --ed-surface: #fffefa;
+  --ed-lane: #eae5db;
+  --ed-ink: #1c1917;
+  --ed-secondary: #57534e;
+  --ed-muted: #8a837a;
+  --ed-hairline: rgba(28, 25, 23, 0.08);
+  --ed-strong: rgba(28, 25, 23, 0.14);
+  --ed-terracotta: #c85a32;
+  --ed-terracotta-hover: #b14c28;
+  --ed-terracotta-soft: rgba(200, 90, 50, 0.12);
+  --ed-sage: #2f7a57;
+  --ed-sage-soft: rgba(47, 122, 87, 0.13);
+  --ed-cobalt: #2f5e8e;
+  --ed-cobalt-soft: rgba(47, 94, 142, 0.12);
+  --ed-ochre: #b57b1c;
+  --ed-ochre-soft: rgba(181, 123, 28, 0.14);
+  --ed-card-shadow: 0 1px 2px rgba(28, 25, 23, 0.05), 0 6px 18px rgba(28, 25, 23, 0.04);
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-arcade: 'Fredoka', 'Plus Jakarta Sans', sans-serif;
+}
+
+[data-theme="dark"] {
+  --ed-canvas: #121110;
+  --ed-surface: #1d1b19;
+  --ed-lane: #171513;
+  --ed-ink: #f5f2ec;
+  --ed-secondary: #b5aea3;
+  --ed-muted: #7f786f;
+  --ed-hairline: rgba(245, 242, 236, 0.08);
+  --ed-strong: rgba(245, 242, 236, 0.15);
+  --ed-terracotta: #e0744c;
+  --ed-terracotta-hover: #ec855e;
+  --ed-terracotta-soft: rgba(224, 116, 76, 0.16);
+  --ed-sage: #54ad82;
+  --ed-sage-soft: rgba(84, 173, 130, 0.16);
+  --ed-cobalt: #72a4d8;
+  --ed-cobalt-soft: rgba(114, 164, 216, 0.16);
+  --ed-ochre: #e3aa4d;
+  --ed-ochre-soft: rgba(227, 170, 77, 0.16);
+  --ed-card-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+body.editorial-v30 {
+  --bg-page: var(--ed-canvas);
+  --bg-card: var(--ed-surface);
+  --bg-subtle: var(--ed-lane);
+  --text-main: var(--ed-ink);
+  --text-muted: var(--ed-secondary);
+  --text-subtle: var(--ed-muted);
+  --border-card: var(--ed-hairline);
+  --primary-accent: var(--ed-terracotta);
+  --primary-hover: var(--ed-terracotta-hover);
+  --primary-soft: var(--ed-terracotta-soft);
+  --success-emerald: var(--ed-sage);
+  --success-soft: var(--ed-sage-soft);
+  --card-shadow: var(--ed-card-shadow);
+  background: var(--ed-canvas);
+  color: var(--ed-ink);
+}
+
+/* EDITORIAL MASTHEAD */
+.editorial-masthead {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px 2px 4px 2px !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.editorial-wordmark {
+  font-family: var(--font-display) !important;
+  font-size: 24px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--ed-ink) !important;
+  line-height: 1 !important;
+}
+
+.editorial-dot {
+  color: var(--ed-terracotta);
+}
+
+/* UNIFIED OS SCREEN SWITCHER (MATCHES KANBAN 1:1) */
+.os-screen-switcher {
+  display: inline-flex;
+  align-items: center;
+  background: var(--ed-lane);
+  padding: 3px;
+  border-radius: 999px;
+  gap: 2px;
+  margin-left: 6px;
+}
+
+.os-switch-pill {
+  text-decoration: none;
+  color: var(--ed-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 5px 14px;
+  border-radius: 999px;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.os-switch-pill:hover {
+  color: var(--ed-ink);
+}
+
+.os-switch-pill.active {
+  background: var(--ed-surface);
+  color: var(--ed-ink);
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.1);
+}
+
+/* REFINED OMNIBAR */
+body.editorial-v30 .omnibar-form {
+  flex: 1;
+  max-width: 440px;
+  background: var(--ed-surface) !important;
+  border: 1px solid var(--ed-hairline) !important;
+  border-radius: 999px !important;
+  padding: 4px 6px 4px 14px !important;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.04) !important;
+}
+
+body.editorial-v30 .omnibar-spark {
+  color: var(--ed-terracotta);
+  font-size: 13px;
+}
+
+body.editorial-v30 .omnibar-submit-btn {
+  background: var(--ed-terracotta) !important;
+  border-radius: 999px !important;
+  padding: 5px 12px !important;
+  font-size: 12px !important;
+}
+
+body.editorial-v30 .clock-display {
+  font-family: var(--font-display) !important;
+  font-size: 22px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.02em;
+}
+
+body.editorial-v30 .hub-action-btn.primary {
+  background: var(--ed-terracotta) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16) !important;
+}
+
+body.editorial-v30 .hub-icon-btn {
+  background: var(--ed-surface) !important;
+  border: 1px solid var(--ed-hairline) !important;
+  border-radius: 10px !important;
+}
+
+/* OVERFLOW TOOLS MENU */
+.cal-overflow-wrap {
+  position: relative;
+}
+
+.cal-overflow-popover {
+  position: absolute;
+  right: 0;
+  top: 42px;
+  min-width: 230px;
+  background: var(--ed-surface);
+  border: 1px solid var(--ed-strong);
+  border-radius: 14px;
+  padding: 6px;
+  box-shadow: 0 18px 42px rgba(28, 25, 23, 0.18);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cal-overflow-popover.hidden {
+  display: none !important;
+}
+
+.cal-overflow-item {
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  padding: 9px 12px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ed-ink);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cal-overflow-item:hover {
+  background: var(--ed-lane);
+}
+
+/* EDITORIAL FOCUS CENTERPIECE */
+body.editorial-v30 .hero-focus-tile {
+  background: linear-gradient(125deg, var(--ed-surface) 0%, var(--ed-surface) 68%, var(--ed-terracotta-soft) 100%) !important;
+  border: 1px solid var(--ed-hairline) !important;
+  border-left: 4px solid var(--ed-terracotta) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--ed-card-shadow) !important;
+}
+
+body.editorial-v30 .hero-task-title {
+  font-family: var(--font-display) !important;
+  font-size: clamp(20px, 2.5vh, 28px) !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.025em !important;
+}
+
+body.editorial-v30 .focus-pill {
+  background: var(--ed-sage-soft) !important;
+  color: var(--ed-sage) !important;
+  border: none !important;
+}
+
+body.editorial-v30 .hero-time-range {
+  color: var(--ed-terracotta) !important;
+}
+
+body.editorial-v30 .btn-hero-complete {
+  background: var(--ed-sage) !important;
+  border-radius: 11px !important;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.14) !important;
+}
+
+/* WARM HORIZON BOARD & INDEX CARDS */
+body.editorial-v30 .schedule-stream-tile,
+body.editorial-v30 .bento-bottom-shelf {
+  background: var(--ed-surface) !important;
+  border: 1px solid var(--ed-hairline) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--ed-card-shadow) !important;
+}
+
+body.editorial-v30 .tile-title-main {
+  font-family: var(--font-display) !important;
+  font-size: 20px !important;
+  font-weight: 600 !important;
+}
+
+body.editorial-v30 .horizon-day-col {
+  background: var(--ed-lane) !important;
+  border: none !important;
+  border-radius: 14px !important;
+}
+
+body.editorial-v30 .horizon-day-col.today-col {
+  background: var(--ed-lane) !important;
+  box-shadow: inset 0 0 0 1.5px var(--ed-terracotta-soft) !important;
+}
+
+body.editorial-v30 .horizon-empty-day {
+  background: linear-gradient(155deg, var(--ed-surface) 0%, var(--ed-terracotta-soft) 100%) !important;
+  border: 1px solid var(--ed-hairline) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ed-card-shadow) !important;
+}
+
+body.editorial-v30 .hb-card {
+  background: var(--ed-surface) !important;
+  border: 1px solid var(--ed-hairline) !important;
+  border-left: 3.5px solid var(--ed-cobalt) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--ed-card-shadow) !important;
+}
+
+body.editorial-v30 .hb-card.macro-card {
+  border-left-color: var(--ed-terracotta) !important;
+}
+
+body.editorial-v30 .stream-view-tabs {
+  background: var(--ed-lane) !important;
+  border: none !important;
+  border-radius: 999px !important;
+  padding: 3px !important;
+}
+
+body.editorial-v30 .stream-tab-btn.active {
+  background: var(--ed-surface) !important;
+  color: var(--ed-ink) !important;
+  box-shadow: 0 1px 3px rgba(28, 25, 23, 0.1) !important;
+}
+
+body.editorial-v30 .gantt-day-tab.active {
+  background: var(--ed-terracotta) !important;
+  color: #fff !important;
+}
+
+/* ================================================================
+   JOYFUL TACTILE ARCADE — KIDS STAR ARENA (/kids)
+   ================================================================ */
+.kids-confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.kids-arcade-body {
+  background: radial-gradient(circle at 12% 10%, rgba(251, 191, 36, 0.15) 0%, transparent 40%),
+              radial-gradient(circle at 88% 12%, rgba(56, 189, 248, 0.14) 0%, transparent 40%),
+              var(--ed-canvas) !important;
+}
+
+[data-theme="dark"] .kids-arcade-body {
+  background: radial-gradient(circle at 12% 10%, rgba(245, 158, 11, 0.12) 0%, transparent 42%),
+              radial-gradient(circle at 88% 12%, rgba(14, 165, 233, 0.12) 0%, transparent 42%),
+              #121110 !important;
+}
+
+.kids-arcade-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kids-arcade-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #fbbf24, #f97316);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  box-shadow: 0 4px 0 #c2410c, 0 8px 18px rgba(249, 115, 22, 0.28);
+}
+
+.kids-arcade-title {
+  font-family: var(--font-arcade) !important;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--ed-ink);
+}
+
+.kids-prize-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  border-radius: 999px;
+  padding: 7px 16px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #d97706;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+[data-theme="dark"] .kids-prize-banner {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.16));
+  border-color: #f59e0b;
+}
+
+.kids-prize-banner:hover {
+  transform: translateY(-1px);
+}
+
+.kids-prize-banner:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #d97706;
+}
+
+.prize-eyebrow {
+  font-family: var(--font-arcade);
+  font-size: 11px;
+  font-weight: 700;
+  background: #f59e0b;
+  color: #ffffff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+}
+
+.prize-text {
+  font-family: var(--font-arcade);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #92400e;
+}
+
+[data-theme="dark"] .prize-text {
+  color: #fde68a;
+}
+
+.prize-edit-hint {
+  font-size: 12px;
+  color: #b45309;
+  opacity: 0.7;
+}
+
+.kids-log-chore-cta {
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  color: #451a03;
+  border: none;
+  border-radius: 12px;
+  padding: 8px 15px;
+  font-family: var(--font-arcade);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #b45309;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  touch-action: manipulation;
+}
+
+.kids-log-chore-cta:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #b45309;
+}
+
+/* MAIN ARCADE STAGE */
+.kids-arcade-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.kids-arcade-players {
+  flex: 1.55;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  min-height: 0;
+}
+
+/* VIBRANT CHARACTER ARENA CARDS */
+.kids-arcade-players .kid-profile-card {
+  background: var(--ed-surface) !important;
+  border: 2px solid var(--ed-hairline) !important;
+  border-radius: 24px !important;
+  padding: 0 !important;
+  overflow: hidden;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+  gap: 0 !important;
+  box-shadow: 0 10px 28px rgba(28, 25, 23, 0.08) !important;
+}
+
+.kids-arcade-players .kid-profile-card.kid-card-vivaan {
+  border-color: rgba(37, 99, 235, 0.35) !important;
+}
+
+.kids-arcade-players .kid-profile-card.kid-card-vrihaan {
+  border-color: rgba(16, 185, 129, 0.38) !important;
+}
+
+.arcade-hero-banner {
+  width: 100%;
+  padding: 20px 24px 18px 24px;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.kid-card-vivaan .arcade-hero-banner {
+  background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 58%, #38bdf8 100%);
+}
+
+.kid-card-vrihaan .arcade-hero-banner {
+  background: linear-gradient(135deg, #0f766e 0%, #10b981 58%, #34d399 100%);
+}
+
+.arcade-banner-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.arcade-level-pill {
+  font-family: var(--font-arcade);
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  padding: 4px 11px;
+  border-radius: 999px;
+}
+
+.arcade-leader-pill {
+  font-family: var(--font-arcade);
+  font-size: 12px;
+  font-weight: 700;
+  background: #fde047;
+  color: #713f12;
+  padding: 4px 11px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+.arcade-identity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.arcade-avatar-wrap {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.arcade-avatar-badge {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.22);
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+}
+
+.arcade-kid-name {
+  font-family: var(--font-arcade);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #ffffff;
+}
+
+.arcade-today-sub {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+  margin-top: 2px;
+}
+
+.arcade-big-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.2);
+  padding: 8px 16px;
+  border-radius: 18px;
+  font-family: var(--font-arcade);
+  font-size: 36px;
+  font-weight: 700;
+  color: #fef08a;
+  line-height: 1;
+}
+
+.arcade-card-body {
+  width: 100%;
+  flex: 1;
+  padding: 18px 24px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.arcade-goal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-arcade);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ed-ink);
+  margin-bottom: 10px;
+}
+
+.arcade-missions-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.arcade-mission-btn {
+  background: var(--ed-lane);
+  border: 1.5px solid var(--ed-hairline);
+  border-radius: 14px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  color: var(--ed-ink);
+  font-family: var(--font-arcade);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 3px 0 var(--ed-strong);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+  touch-action: manipulation;
+}
+
+.arcade-mission-btn:hover {
+  background: var(--ed-surface);
+  border-color: #f59e0b;
+  transform: translateY(-1px);
+}
+
+.arcade-mission-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ed-strong);
+}
+
+.arcade-mission-emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.arcade-goal-remaining {
+  color: var(--ed-terracotta);
+  font-weight: 700;
+}
+
+.kids-arcade-players .kid-star-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.kids-arcade-players .kid-star-slot {
+  height: 40px;
+  border-radius: 11px;
+  font-size: 21px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.kids-arcade-players .kid-star-slot.earned {
+  background: linear-gradient(180deg, #fef08a 0%, #fbbf24 100%);
+  color: #b45309;
+  border: 1.5px solid #f59e0b;
+  box-shadow: 0 2px 0 #d97706;
+}
+
+.kids-arcade-players .kid-star-slot.empty {
+  background: var(--ed-lane);
+  color: var(--ed-muted);
+  border: 1.5px dashed var(--ed-strong);
+}
+
+/* CHUNKY 3D PRESSABLE ARCADE STAR BUTTON */
+.kids-arcade-players .btn-instant-star {
+  width: 100%;
+  min-height: 58px;
+  border-radius: 16px;
+  border: none;
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%) !important;
+  color: #451a03 !important;
+  font-family: var(--font-arcade) !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 6px 0 #b45309, 0 10px 22px rgba(245, 158, 11, 0.35) !important;
+  transition: transform 0.09s ease, box-shadow 0.09s ease !important;
+  touch-action: manipulation;
+}
+
+.kids-arcade-players .btn-instant-star:hover {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow: 0 7px 0 #b45309, 0 12px 26px rgba(245, 158, 11, 0.42) !important;
+}
+
+.kids-arcade-players .btn-instant-star:active {
+  transform: translateY(5px) !important;
+  box-shadow: 0 1px 0 #b45309 !important;
+}
+
+/* COMPACT BALANCED BOTTOM DECK (NO GIANT EMPTY WHITE BOX!) */
+.kids-arcade-bottom-deck {
+  flex: 0 0 176px;
+  display: grid;
+  grid-template-columns: 0.95fr 1.25fr;
+  gap: 16px;
+  min-height: 0;
+}
+
+.arcade-deck-card {
+  background: var(--ed-surface);
+  border: 1px solid var(--ed-hairline);
+  border-radius: 20px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  box-shadow: var(--ed-card-shadow);
+}
+
+.arcade-deck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.arcade-deck-title {
+  font-family: var(--font-arcade);
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ed-ink);
+}
+
+.arcade-bars {
+  flex: 1;
+  min-height: 80px;
+}
+
+.arcade-ticker {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arcade-ticker .chore-ticker-row {
+  background: var(--ed-lane);
+  border-radius: 10px;
+  padding: 7px 11px;
+  border: none !important;
+}
