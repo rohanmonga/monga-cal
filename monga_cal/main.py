@@ -347,8 +347,14 @@ async def get_plan(force_solve: bool = False):
 
         if not force_solve and existing_plan_raw:
             blocks = [ScheduledBlock(**b) for b in existing_plan_raw]
-            # Prune any legacy micro-subtasks or tasks moved into collapsible/done projects
-            blocks = [b for b in blocks if b.task_id not in subtask_google_ids and not b.task_title.startswith("- [")]
+            active_task_ids = {t.id for t in estimated_tasks}
+            # Prune legacy micro-subtasks or tasks moved into collapsible/done projects,
+            # while never pruning active macro project focus blocks whose google_task_id overlaps.
+            blocks = [
+                b for b in blocks
+                if (b.task_id in active_task_ids or b.task_id not in subtask_google_ids)
+                and not b.task_title.startswith("- [")
+            ]
             scheduled_ids = {b.task_id for b in blocks}
             unscheduled_ids = [t.id for t in estimated_tasks if t.id not in scheduled_ids]
             completed_today = await asyncio.to_thread(daemon_service.db.get_completed_count_today)

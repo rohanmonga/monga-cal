@@ -582,6 +582,48 @@ class TestAuditFixes(unittest.TestCase):
                 m.daemon_service.db = orig_db
                 m._theme_preference = orig_pref
 
+    def test_fetch_fixed_events_skips_informational_all_day_banners_and_free_events(self):
+        """
+        Regression: Multi-day all-day informational banners (e.g. 'Priority Re-Enrollment Period')
+        and transparent ('Free') birthday events must NOT wipe out all scheduling slots, while
+        timed meetings and explicit OOO/Vacation all-day events still block scheduling.
+        """
+        import threading
+        from unittest.mock import MagicMock
+        from monga_cal.gservices import GoogleServicesManager
+
+        mgr = GoogleServicesManager.__new__(GoogleServicesManager)
+        mgr._api_lock = threading.RLock()
+        mgr._connected = True
+        mgr.creds = MagicMock(valid=True)
+        mgr.auth_error = None
+        mgr.tz_info = ZoneInfo("America/Los_Angeles")
+        mgr._events_cache = None
+        mgr._events_cache_key = None
+        mgr._events_cache_time = 0.0
+
+        cal_svc = MagicMock()
+        mgr.calendar_service = cal_svc
+        cal_svc.events().list().execute.return_value = {
+            "items": [
+                {"id": "banner1", "summary": "Priority Re-Enrollment Period", "start": {"date": "2026-12-09"}, "end": {"date": "2027-01-12"}, "transparency": "opaque", "status": "confirmed"},
+                {"id": "banner2", "summary": "Laptop Return Window", "start": {"date": "2026-12-14"}, "end": {"date": "2026-12-16"}, "transparency": "opaque", "status": "confirmed"},
+                {"id": "bday1", "summary": "Friend's birthday", "start": {"date": "2026-12-12"}, "end": {"date": "2026-12-13"}, "transparency": "transparent", "eventType": "birthday", "status": "confirmed"},
+                {"id": "free_timed", "summary": "Optional FYI", "start": {"dateTime": "2026-12-14T11:00:00-08:00"}, "end": {"dateTime": "2026-12-14T12:00:00-08:00"}, "transparency": "transparent", "status": "confirmed"},
+                {"id": "real_mtg", "summary": "Doctor Visit", "start": {"dateTime": "2026-12-14T13:00:00-08:00"}, "end": {"dateTime": "2026-12-14T14:00:00-08:00"}, "transparency": "opaque", "status": "confirmed"},
+                {"id": "ooo1", "summary": "Family Vacation", "start": {"date": "2026-12-24"}, "end": {"date": "2026-12-26"}, "transparency": "opaque", "status": "confirmed"},
+            ]
+        }
+
+        slots = mgr.fetch_fixed_events(datetime(2026, 12, 11, 0, 0), datetime(2026, 12, 25, 0, 0))
+        titles = [s.title for s in slots]
+        self.assertNotIn("Priority Re-Enrollment Period", titles)
+        self.assertNotIn("Laptop Return Window", titles)
+        self.assertNotIn("Friend's birthday", titles)
+        self.assertNotIn("Optional FYI", titles)
+        self.assertIn("Doctor Visit", titles)
+        self.assertIn("Family Vacation", titles)
+
 
 if __name__ == "__main__":
     unittest.main()

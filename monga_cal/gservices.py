@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import time
 import logging
@@ -606,14 +607,38 @@ class GoogleServicesManager:
                     if not page_token:
                         break
 
+                ooo_pattern = re.compile(r"\b(out of office|ooo|vacation|pto|all-day off|day off)\b", re.IGNORECASE)
+
                 for event in events:
+                    if event.get("status") == "cancelled":
+                        continue
+
                     summary = event.get("summary", "")
                     if summary.startswith(MONGA_BLOCK_PREFIX) or "monga_block" in event.get("extendedProperties", {}).get("private", {}):
+                        continue
+
+                    # Skip "Free" (transparent) events and non-blocking event types (birthdays, working locations)
+                    if event.get("transparency") == "transparent":
+                        continue
+                    event_type = event.get("eventType", "default")
+                    if event_type in ("birthday", "workingLocation"):
                         continue
 
                     start_obj = event.get("start", {})
                     end_obj = event.get("end", {})
                     is_all_day = ("date" in start_obj and "dateTime" not in start_obj)
+
+                    # Informational all-day banners (e.g. "Priority Re-Enrollment Period", "Winter Break")
+                    # should NOT wipe out 14 days of work slots unless explicitly OOO/Vacation/PTO.
+                    if is_all_day:
+                        is_blocking_ooo = (
+                            event_type == "outOfOffice"
+                            or bool(ooo_pattern.search(summary))
+                        )
+                        if not is_blocking_ooo:
+                            logger.debug(f"Skipping non-blocking all-day banner: '{summary}'")
+                            continue
+
                     start = start_obj.get("dateTime") or start_obj.get("date")
                     end = end_obj.get("dateTime") or end_obj.get("date")
 
